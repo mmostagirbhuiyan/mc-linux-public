@@ -11,8 +11,9 @@ This repository contains the complete implementation and experimental validation
 **Key Results:**
 - 100% detection accuracy for cache-intensive interference
 - 1-5% overhead versus raw pthreads
-- 84-97% latency recovery through software throttling
+- 84-127% latency recovery through software throttling
 - 67-69% p99 tail latency reduction for Redis/Memcached
+- Cross-platform validation on 4 architectures (ARM, Intel Xeon, Apple M4, AMD EPYC)
 
 ---
 
@@ -110,6 +111,7 @@ gcc -O3 -march=native test_memcached_workload.c \
 - ARM Cortex-A76 (Raspberry Pi 5) - Primary validation
 - Intel Xeon Platinum 8275CL (AWS c5.metal) - Cross-platform validation
 - Apple M4 Pro (14 cores) - Cross-platform validation
+- AMD EPYC 7543 (Dartmouth HPC, 32-core) - Server-class validation
 
 **Dependencies:**
 - Linux kernel with perf_event support
@@ -117,13 +119,41 @@ gcc -O3 -march=native test_memcached_workload.c \
 - libhiredis-dev, libmemcached-dev (for Redis/Memcached tests)
 - Python 3 with tflite-runtime (for TFLite test)
 
+### AMD EPYC / Server-Class Hardware
+
+For server-class CPUs with large L3 caches (>16MB), use a larger working set to ensure cache overflow:
+
+```bash
+# Build library
+make clean && make
+
+# Build tests with 128MB buffer (4x the 32MB L3 on EPYC 7543)
+cd tests/validated
+for test in test_caladan_comparison test_interrupt_sweep_v2 test_polling_vs_interrupt_v2 test_inference_workload; do
+  gcc -O3 -march=native -std=c11 -D_GNU_SOURCE -DBUFFER_SIZE='(128*1024*1024)' ${test}.c \
+      ../../lib/libmicrocontainer.a -lpthread -lm -I../../src -o $test
+done
+
+# Run (no root required -- works with perf_event_paranoid=2)
+./test_caladan_comparison
+./test_interrupt_sweep_v2
+./test_polling_vs_interrupt_v2
+./test_inference_workload
+```
+
+**Note:** On shared HPC clusters, `perf_event_paranoid` may be set to 2 (userspace counters only). The mechanism operates correctly in this mode. No `sudo` or `isolcpus` is required.
+
 ---
 
 ## Troubleshooting
 
 **Permission denied for perf counters:**
 ```bash
+# Full access (root required)
 sudo sysctl -w kernel.perf_event_paranoid=-1
+
+# On shared HPC clusters where you cannot change paranoid level,
+# the system still works with perf_event_paranoid=2 (userspace counters only).
 ```
 
 **Missing libraries:**

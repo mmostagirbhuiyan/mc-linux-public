@@ -44,7 +44,9 @@
 #include <sys/syscall.h>
 #endif
 
+#ifndef BUFFER_SIZE
 #define BUFFER_SIZE (8 * 1024 * 1024)
+#endif
 #define WORK_ITERS 500000
 #define NUM_TRIALS 5
 

@@ -41,7 +41,9 @@
 #endif
 
 /* ========== Configuration ========== */
-#define BUFFER_SIZE (8 * 1024 * 1024)  /* 8MB - larger than L3 */
+#ifndef BUFFER_SIZE
+#define BUFFER_SIZE (8 * 1024 * 1024)
+#endif  /* 8MB - larger than L3 */
 #define PRIORITY_ITERS 500000
 #define BACKGROUND_ITERS 100000
 #define NUM_TRIALS 5
